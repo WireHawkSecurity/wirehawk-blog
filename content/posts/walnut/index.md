@@ -311,7 +311,7 @@ su - "$PARM1" -c "$PARM3" < /home/automation/.hidden/"$PARM2" > /home/automation
 
 *runScript.sh piping a file from .hidden, named for the MD5 of the username, into su*
 
-The script runs a command (`$2`) as another user (`$1`) through `su`, with the output going to a timestamped log in `scripts/logs`. It feeds `su`'s standard input from a file in `/home/automation/.hidden` named after the MD5 hash of the username, so each file should hold that user's password.
+The script runs a command (`$2`) as another user (`$1`) through `su`, with the output going to a timestamped log in `scripts/logs`. `su` would normally wait for that user's password at the keyboard, but the `<` hands it a file instead: one in `/home/automation/.hidden` named after the MD5 hash of the username, so each file should hold that user's password.
 
 We step back to the home directory and list it.
 
