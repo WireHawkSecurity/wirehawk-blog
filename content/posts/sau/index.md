@@ -11,7 +11,7 @@ cover:
   hidden: true
 ---
 
-In this walkthrough, we will be compromising Sau, an easy-difficulty Linux machine from Hack The Box. The engagement starts with VPN access to a single host running SSH and a request-baskets 1.2.1 instance on port 55555, and no credentials. That version is vulnerable to CVE-2023-27163, a server-side request forgery, so we create a basket that forwards to port 80 on the host itself and find a Maltrail 0.53 instance that never appears in the scan. An unauthenticated command injection in Maltrail's login gives us a reverse shell as `puma`. `sudo -l` shows `puma` can run `systemctl status trail.service` as root, and systemd 245 opens that output in `less` without its secure mode. A shell escape from the pager gives us root.
+In this walkthrough, we will be compromising Sau, an easy-difficulty Linux machine from Hack The Box. The engagement starts with VPN access to a single host running SSH and a request-baskets 1.2.1 instance on port 55555, and no credentials. That version is vulnerable to CVE-2023-27163, a server-side request forgery, so we create a basket that forwards to port 80 on the host itself, a port Nmap reports as filtered, and find a Maltrail 0.53 instance there. An unauthenticated command injection in Maltrail's login gives us a reverse shell as `puma`. `sudo -l` shows `puma` can run `systemctl status trail.service` as root, and systemd 245 opens that output in `less` without its secure mode. A shell escape from the pager gives us root.
 
 ![Sau machine card](images/machine-card.png)
 
@@ -23,28 +23,31 @@ Let's get started.
 
 **Target:** `10.129.93.171`
 
-## RustScan
+## Nmap
 
-We start with RustScan to find the open ports quickly. It hands them straight to Nmap, which identifies service versions with `-sV` and runs the default script set with `-sC` to pull banners, certificates, and other details.
-
-```
-rustscan -a 10.129.93.171 -- -sC -sV
-```
+We scan every port with `-p-`, pulling service versions with `-sV` and the default script set with `-sC`.
 
 ```
-PORT      STATE SERVICE REASON         VERSION
-22/tcp    open  ssh     syn-ack ttl 63 OpenSSH 8.2p1 Ubuntu 4ubuntu0.7 (Ubuntu Linux; protocol 2.0)
+nmap -p- 10.129.93.171 -sC -sV
+```
 
-55555/tcp open  http    syn-ack ttl 63 Golang net/http server
+```
+PORT      STATE    SERVICE VERSION
+22/tcp    open     ssh     OpenSSH 8.2p1 Ubuntu 4ubuntu0.7 (Ubuntu Linux; protocol 2.0)
+| ssh-hostkey: 
+|   3072 aa:88:67:d7:13:3d:08:3a:8a:ce:9d:c4:dd:f3:e1:ed (RSA)
+|   256 ec:2e:b1:05:87:2a:0c:7d:b1:49:87:64:95:dc:8a:21 (ECDSA)
+|_  256 b3:0c:47:fb:a2:f2:12:cc:ce:0b:58:82:0e:50:43:36 (ED25519)
+80/tcp    filtered http
+8338/tcp  filtered unknown
+55555/tcp open     http    Golang net/http server
 |_http-title: Did not follow redirect to /web
-| http-methods: 
-|_  Supported Methods: GET OPTIONS
 | fingerprint-strings: 
 |   FourOhFourRequest: 
 |     HTTP/1.0 400 Bad Request
 |     Content-Type: text/plain; charset=utf-8
 |     X-Content-Type-Options: nosniff
-|     Date: Thu, 03 Dec 2026 23:15:31 GMT
+|     Date: Fri, 04 Dec 2026 02:16:44 GMT
 |     Content-Length: 75
 |     invalid basket name; the name does not match pattern: ^[wd-_\.]{1,250}$
 |   GenericLines, Help, LPDString, RTSPRequest, SIPOptions, SSLSessionReq, Socks5: 
@@ -56,13 +59,13 @@ PORT      STATE SERVICE REASON         VERSION
 |     HTTP/1.0 302 Found
 |     Content-Type: text/html; charset=utf-8
 |     Location: /web
-|     Date: Thu, 03 Dec 2026 23:15:14 GMT
+|     Date: Fri, 04 Dec 2026 02:16:28 GMT
 |     Content-Length: 27
 |     href="/web">Found</a>.
 |   HTTPOptions: 
 |     HTTP/1.0 200 OK
 |     Allow: GET, OPTIONS
-|     Date: Thu, 03 Dec 2026 23:15:15 GMT
+|     Date: Fri, 04 Dec 2026 02:16:28 GMT
 |     Content-Length: 0
 |   OfficeScan: 
 |     HTTP/1.1 400 Bad Request: missing required Host header
@@ -71,11 +74,11 @@ PORT      STATE SERVICE REASON         VERSION
 |_    Request: missing required Host header
 ```
 
-![RustScan and Nmap scan](images/rustscan-scan.png)
+![Nmap scan output](images/nmap-scan.png)
 
-*RustScan handing off to Nmap: SSH on 22 and a Go HTTP server on 55555 that redirects to /web*
+*Nmap scan: SSH on 22 and a Go HTTP server on 55555, with 80 and 8338 filtered*
 
-SSH is on 22, and 55555 is a Go HTTP server that redirects to `/web` and rejects unknown paths as an invalid basket name. Before turning to it, we check whether SSH accepts password authentication.
+SSH is on 22, and 55555 is a Go HTTP server that redirects to `/web` and rejects unknown paths as an invalid basket name. Nmap reports 80 and 8338 as filtered, which means something blocks its probes, so it cannot tell whether anything is listening there. Before turning to 55555, we check whether SSH accepts password authentication.
 
 ```
 ssh root@10.129.93.171
@@ -116,7 +119,7 @@ The page creates baskets that collect and inspect HTTP requests, and the footer 
 
 ## Maltrail Access
 
-CVE-2023-27163 is a server-side request forgery in request-baskets up to 1.2.1. By default anyone can create a basket, and the basket API at `/api/baskets/{name}` accepts any forward URL, internal addresses included, so the server relays whatever the basket receives to services we cannot reach from outside. [entr0pie's PoC](https://github.com/entr0pie/CVE-2023-27163) creates a basket with `proxy_response` on, so the server returns the target's response to us, and `expand_path` on, so anything after the basket name is appended to the forward URL. Port 80 is the default for HTTP and is not in the scan, so we point the basket at `127.0.0.1:80`.
+CVE-2023-27163 is a server-side request forgery in request-baskets up to 1.2.1. By default anyone can create a basket, and the basket API at `/api/baskets/{name}` accepts any forward URL, internal addresses included, so the server relays whatever the basket receives to services we cannot reach from outside. [entr0pie's PoC](https://github.com/entr0pie/CVE-2023-27163) creates a basket with `proxy_response` on, so the server returns the target's response to us, and `expand_path` on, so anything after the basket name is appended to the forward URL. Port 80 is filtered from outside, so we point the basket at `127.0.0.1:80` to make the request from the host itself.
 
 ```
 wget https://raw.githubusercontent.com/entr0pie/CVE-2023-27163/main/CVE-2023-27163.sh
@@ -254,8 +257,8 @@ We are root, and the final flag is in `/root`.
 
 ## Final Thoughts
 
-Finding Maltrail took the most thought. RustScan showed only 22 and 55555, so I pointed the basket at port 80 as a guess, and Maltrail answered. From there, I found public exploits by searching the Maltrail and systemd versions the box showed me.
+Finding Maltrail took the most thought. Nmap showed 80 as filtered, so I pointed the basket at it, and Maltrail answered. From there, I found public exploits by searching the Maltrail and systemd versions the box showed me.
 
-An exposed request-baskets instance belongs in restricted mode, where creating a basket takes the master token. Maltrail never showed in the scan and the basket reached it anyway, so an internal service needs the same patching as an exposed one. systemd 245 opened its pager as root with the shell escape still on, so a sudo rule for systemctl needs `--no-pager` written into it.
+An exposed request-baskets instance belongs in restricted mode, where creating a basket takes the master token. Port 80 was filtered from outside and the basket reached it anyway, so an internal service needs the same patching as an exposed one. systemd 245 opened its pager as root with the shell escape still on, so a sudo rule for systemctl needs `--no-pager` written into it.
 
 — 0xB1rd
