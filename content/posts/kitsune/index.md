@@ -462,7 +462,7 @@ We point `KRB5CCNAME` at that cache so the next tool uses the ticket.
 export KRB5CCNAME=ranch.ccache
 ```
 
-In BloodHound, the `HelpDesk` group holds `GenericAll` over `schlop`, and our ticket now carries HelpDesk membership, so we can reset that account's password.
+In BloodHound, the `HelpDesk` group holds `GenericAll` over `schlop`, and our ticket now carries HelpDesk membership, so we can reset that account's password. That membership lives only in the ticket's PAC, not in the directory, so the reset has to run over Kerberos: authenticating as `ranch` over NTLM, even with the hash Certipy just recovered, presents a PAC without `HelpDesk` and is denied.
 
 ![BloodHound GenericAll from HelpDesk](images/bloodhound-helpdesk-schlop.png)
 
