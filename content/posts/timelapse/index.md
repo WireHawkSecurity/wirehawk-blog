@@ -135,6 +135,11 @@ The share holds two folders, `Dev` and `HelpDesk`. `Dev` contains one file, `win
 zip2john winrm_backup.zip > winrm_hash.txt
 ```
 
+```
+ver 2.0 efh 5455 efh 7875 winrm_backup.zip/legacyy_dev_auth.pfx PKZIP Encr: TS_chk, cmplen=2405, decmplen=2555, crc=12EC5683 ts=72AA cs=72aa type=8
+Note: It is normal for some outputs to be very large
+```
+
 We run john against the hash with rockyou.
 
 ```
@@ -148,7 +153,7 @@ Will run 6 OpenMP threads
 Note: Passwords longer than 21 [worst case UTF-8] to 63 [ASCII] rejected
 Press 'q' or Ctrl-C to abort, 'h' for help, almost any other key for status
 supremelegacy    (winrm_backup.zip/legacyy_dev_auth.pfx)     
-1g 0:00:00:00 DONE (2026-12-24 22:45) 8.333g/s 28979Kp/s 28979Kc/s 28979KC/s surkerior..supalove
+1g 0:00:00:00 DONE (2026-12-25 02:25) 7.143g/s 24839Kp/s 24839Kc/s 24839KC/s surkerior..supalove
 Use the "--show" option to display all of the cracked passwords reliably
 Session completed
 ```
@@ -180,7 +185,7 @@ Will run 6 OpenMP threads
 Note: Passwords longer than 16 [worst case UTF-8] to 48 [ASCII] rejected
 Press 'q' or Ctrl-C to abort, 'h' for help, almost any other key for status
 thuglegacy       (legacyy_dev_auth.pfx)     
-1g 0:00:00:19 DONE (2026-12-24 22:47) 0.05076g/s 164047p/s 164047c/s 164047C/s thugways..thsco04
+1g 0:00:00:16 DONE (2026-12-25 02:29) 0.05956g/s 192480p/s 192480c/s 192480C/s thugways..thsco04
 Use the "--show" option to display all of the cracked passwords reliably
 Session completed
 ```
